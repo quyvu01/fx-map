@@ -70,6 +70,16 @@ public class FxMapExpressionSyntaxAnalyzerTests
     }
 
     [Fact]
+    public async Task ValidExpression_FilterWithGroupedCondition_NoDiagnostic()
+    {
+        var testCode = TestSetup + """
+                    For<string>(x => x.OrderInfo, "Orders:where((Status = 'Done' && Total > 100) || Priority = 'High'):count");
+            """ + TestTeardown;
+
+        await VerifyAnalyzerAsync(testCode);
+    }
+
+    [Fact]
     public async Task ValidExpression_RootProjection_NoDiagnostic()
     {
         var testCode = TestSetup + """

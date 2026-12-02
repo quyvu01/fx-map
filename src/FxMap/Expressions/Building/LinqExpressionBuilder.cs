@@ -11,15 +11,6 @@ namespace FxMap.Expressions.Building;
 /// </summary>
 internal sealed class LinqExpressionBuilder : IExpressionNodeVisitor<ExpressionBuildResult, ExpressionBuildContext>
 {
-    private static readonly MethodInfo StringContainsMethod =
-        typeof(string).GetMethod(nameof(string.Contains), [typeof(string)])!;
-
-    private static readonly MethodInfo StringStartsWithMethod =
-        typeof(string).GetMethod(nameof(string.StartsWith), [typeof(string)])!;
-
-    private static readonly MethodInfo StringEndsWithMethod =
-        typeof(string).GetMethod(nameof(string.EndsWith), [typeof(string)])!;
-
     /// <summary>
     /// Builds a LINQ expression from the given AST node.
     /// </summary>
@@ -90,14 +81,52 @@ internal sealed class LinqExpressionBuilder : IExpressionNodeVisitor<ExpressionB
         }
 
         var typeAccessor = context.TypeAccessorProvider(context.CurrentType);
-        var propertyInfo = typeAccessor.GetPropertyInfo(node.Name)
-                           ?? throw new InvalidOperationException(
-                               $"Property '{node.Name}' not found on type '{context.CurrentType.Name}'");
+        var propertyInfo = typeAccessor.GetPropertyInfo(node.Name);
+
+        if (propertyInfo is null && context.CurrentType != typeof(string) &&
+            TryGetEnumerableElementType(context.CurrentType, out var elementType))
+        {
+            // A property after a collection is read on each element: Members:where(...).UserId is
+            // Members.Where(...).Select(m => m.UserId), Departments.Employees is Departments.SelectMany(d => d.Employees).
+            var elementProperty = context.TypeAccessorProvider(elementType).GetPropertyInfo(node.Name);
+            if (elementProperty is not null)
+                return BuildElementProperty(context.CurrentExpression, elementType, elementProperty);
+        }
+
+        if (propertyInfo is null)
+            throw new InvalidOperationException(
+                $"Property '{node.Name}' not found on type '{context.CurrentType.Name}'");
 
         Expression propertyAccess = Expression.Property(context.CurrentExpression, propertyInfo);
 
         // A null-safe segment (`Property?`) is handled by VisitNavigation, which sees the segments that follow it.
         return new ExpressionBuildResult(propertyInfo.PropertyType, propertyAccess);
+    }
+
+    /// <summary>
+    /// Reads a property on each element of a collection: Select(e => e.Property), or SelectMany when the property is itself a
+    /// collection (so that Departments.Employees:count counts the employees of every department).
+    /// </summary>
+    private static ExpressionBuildResult BuildElementProperty(Expression source, Type elementType, PropertyInfo property)
+    {
+        var element = Expression.Parameter(elementType, "e");
+        Expression access = Expression.Property(element, property);
+        var propertyType = property.PropertyType;
+
+        if (propertyType != typeof(string) && TryGetEnumerableElementType(propertyType, out var innerType))
+        {
+            var enumerableType = typeof(IEnumerable<>).MakeGenericType(innerType);
+            if (propertyType != enumerableType) access = Expression.Convert(access, enumerableType);
+            var manySelector = Expression.Lambda(access, element);
+            var selectMany = Expression.Call(typeof(Enumerable), nameof(Enumerable.SelectMany), [elementType, innerType],
+                source, manySelector);
+            return new ExpressionBuildResult(enumerableType, selectMany);
+        }
+
+        var selector = Expression.Lambda(access, element);
+        var select = Expression.Call(typeof(Enumerable), nameof(Enumerable.Select), [elementType, propertyType], source,
+            selector);
+        return new ExpressionBuildResult(typeof(IEnumerable<>).MakeGenericType(propertyType), select);
     }
 
     /// <summary>
@@ -1293,28 +1322,14 @@ internal sealed class LinqExpressionBuilder : IExpressionNodeVisitor<ExpressionB
     public ExpressionBuildResult VisitBinaryCondition(BinaryConditionNode node, ExpressionBuildContext context)
     {
         var leftResult = node.Left.Accept(this, context);
-        var rightResult = node.Right.Accept(this, context);
+        var leftText = ComparisonBuilder.Describe(node.Left);
 
-        // Convert right value to match left type if needed
-        var rightExpression = ConvertToType(rightResult.Expression, leftResult.Type);
-
-        Expression comparison = node.Operator switch
-        {
-            ComparisonOperator.Equal => Expression.Equal(leftResult.Expression, rightExpression),
-            ComparisonOperator.NotEqual => Expression.NotEqual(leftResult.Expression, rightExpression),
-            ComparisonOperator.GreaterThan => Expression.GreaterThan(leftResult.Expression, rightExpression),
-            ComparisonOperator.LessThan => Expression.LessThan(leftResult.Expression, rightExpression),
-            ComparisonOperator.GreaterThanOrEqual => Expression.GreaterThanOrEqual(leftResult.Expression,
-                rightExpression),
-            ComparisonOperator.LessThanOrEqual => Expression.LessThanOrEqual(leftResult.Expression, rightExpression),
-            ComparisonOperator.Contains =>
-                Expression.Call(leftResult.Expression, StringContainsMethod, rightExpression),
-            ComparisonOperator.StartsWith => Expression.Call(leftResult.Expression, StringStartsWithMethod,
-                rightExpression),
-            ComparisonOperator.EndsWith =>
-                Expression.Call(leftResult.Expression, StringEndsWithMethod, rightExpression),
-            _ => throw new InvalidOperationException($"Unknown operator: {node.Operator}")
-        };
+        // The literal on the right becomes a constant of the type of the left side: 'Active' against an enum is the member
+        // Active, '2024-05-01' against a DateTime is that date, 2 against a long is 2L, null against an int lifts it to int?.
+        // (The grammar only puts a literal on the right of a comparison.)
+        var literal = node.Right as LiteralNode ?? throw new InvalidOperationException(
+            $"The right side of the comparison with '{leftText}' must be a literal (a text, a number, true, false or null).");
+        var comparison = ComparisonBuilder.Build(leftResult.Expression, node.Operator, literal, leftText);
 
         return new ExpressionBuildResult(typeof(bool), comparison);
     }

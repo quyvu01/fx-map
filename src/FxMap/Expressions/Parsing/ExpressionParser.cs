@@ -22,7 +22,7 @@ namespace FxMap.Analyzers;
 /// Condition        := OrCondition
 /// OrCondition      := AndCondition (('||' | 'or') AndCondition)*
 /// AndCondition     := Comparison (('&amp;&amp;' | 'and' | ',') Comparison)*
-/// Comparison       := FieldPath Operator Value
+/// Comparison       := FieldPath Operator Value | '(' Condition ')'
 /// FieldPath        := Identifier (':' FunctionName)?
 /// Operator         := '=' | '!=' | '>' | '&lt;' | '>=' | '&lt;=' | 'contains' | 'startswith' | 'endswith'
 /// Value            := String | Number | Boolean | Null
@@ -1208,6 +1208,14 @@ internal sealed class ExpressionParser(IReadOnlyList<Token> tokens)
     /// </summary>
     private ConditionNode ParseComparison()
     {
+        // A group between parentheses: (Status = 'Done' && Total > 100) || Priority = 'High'
+        if (Match(TokenType.OpenParen))
+        {
+            var group = ParseCondition();
+            Consume(TokenType.CloseParen, "Expected ')' after the condition in parentheses");
+            return group;
+        }
+
         var left = ParseFieldPath();
         var op = ParseComparisonOperator();
         var right = ParseValue();

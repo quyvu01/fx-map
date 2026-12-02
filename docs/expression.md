@@ -79,6 +79,34 @@ Collection:where(Condition)
 | Starts With | `startswith` | `Email startswith 'admin'` |
 | Ends With | `endswith` | `Email endswith '@example.com'` |
 
+### Literal Values
+
+The value on the right of an operator is a text (`'...'` or `"..."`), a number, `true`/`false` or `null`. It becomes a value of the type of the
+property on the left, so the comparison is the one C# would write and EF Core translates it (also through `HasConversion<string>()`):
+
+| Type of the property | Literals | Examples |
+|---|---|---|
+| `string` | text, number | `Name = 'Anna'`, `Code = 123`, `Name > 'B'` (ordinal order of the database) |
+| enum, `Nullable<enum>` | the name of a member (any case) or its number | `Status = 'Active'`, `Status = 'active'`, `Role = 2`, `Perms = 'Read, Write'` ([Flags]) |
+| `Guid` | text (any format of `Guid.Parse`) | `UserId = '3f2504e0-4f89-11d3-9a0c-0305e82c3301'` |
+| `DateTime` | ISO 8601 text | `JoinedAt > '2024-01-01T00:00:00Z'` (UTC), `JoinedAt > '2024-05-01T08:00:00+07:00'` (UTC), `JoinedAt > '2024-01-01'` (as written) |
+| `DateTimeOffset` | ISO 8601 text (UTC when no offset) | `LastSeen < '2024-06-01T08:00:00+07:00'` |
+| `DateOnly`, `TimeOnly`, `TimeSpan` | text | `Birthday = '1990-01-15'`, `ShiftStart > '12:00'`, `Duration < '01:30:00'` |
+| `bool` | `true`, `false` | `IsAdmin = true` |
+| `int`, `long`, `short`, `byte`, `decimal`, `double`, `float`... | number (or a number between quotes) | `Level >= 2`, `Salary = 1500.50`, `Level > 2.5` (compared as double) |
+| `char` | a text of one character | `Initial = 'A'` |
+| any nullable property | `null` (with `=` and `!=`) | `ManagerId = null`, `Tier != null`, `Level = null` (false: an int is never null) |
+
+A literal that is not a value of the type fails when the expression is built, with a message that names the property:
+`Status = 'Actve'` gives "Cannot compare 'Status' (MemberStatus) with 'Actve': 'Actve' is not a value of the enum MemberStatus. Its values are: Active, Deactivated".
+
+Notes:
+- `contains`, `startswith` and `endswith` take a text property only.
+- `<`, `>`, `<=` and `>=` on an enum compare its number, on a `char` its code; a `bool` has no order. With `HasConversion<string>()` the column holds the
+  name, so order an enum stored as text with `=`/`!=` or with its number in a column stored as a number.
+- PostgreSQL (`timestamp with time zone`) needs a UTC `DateTime`: write the date with `Z` or an offset (`'2024-01-01T00:00:00Z'`). A date without a zone is
+  kept as written (Kind `Unspecified`), which suits `timestamp without time zone`, SQL Server and SQLite.
+
 ### Logical Operators
 
 | Operator | Alternative Syntax | Example |
@@ -92,7 +120,9 @@ Orders:where(Status = 'Completed')
 Orders:where(Status = 'Done' && Total > 100)
 Orders:where(Year = 2024, Status = 'Active')           # Comma equals AND
 Orders:where(Status = 'Pending' || Status = 'Waiting')
-Orders:where((Status = 'Done' && Total > 100) || Priority = 'High')
+Orders:where((Status = 'Done' && Total > 100) || Priority = 'High')  # Groups between parentheses
+Orders:where(Status = 'Done').Number                   # The Number of each Done order (a list)
+Company.Departments:where(IsActive = true).Employees   # The employees of every active department (one flat list)
 ```
 
 ### Removed in 5.0: the filter `Collection(Condition)`
