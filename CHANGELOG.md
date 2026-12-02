@@ -6,6 +6,20 @@ Detailed per-release notes live in [`docs/changelogs/`](docs/changelogs/).
 
 ---
 
+## [5.1.2]
+
+Details: [the notes of 5.1.2](docs/changelogs/v5.1.2.md).
+
+### Fixed
+
+- **Conditions**: a literal is converted to the type of the property, so `:where(Status = 'Active')` works on an enum (it threw "No coercion operator is defined"),
+  and so do `Nullable<enum>`, `Guid`, `DateTime`/`DateTimeOffset`/`DateOnly`/`TimeOnly`/`TimeSpan`, `char`, every number type and `bool`; a wrong literal is an
+  error that names the property and the valid values. `null` no longer throws `NullReferenceException`, `Level < 1.5` is no longer cut to `Level < 1`, and `<`/`>`
+  work on a `string`.
+- **Expression language**: `Members:where(...).UserId` (a property after a collection) reads it on each element; `(A && B) || C` groups in a condition parse.
+
+---
+
 ## [5.1.1]
 
 Details: [the notes of 5.1.1](docs/changelogs/v5.1.1.md).
