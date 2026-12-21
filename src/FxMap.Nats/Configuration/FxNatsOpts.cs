@@ -51,7 +51,6 @@ public sealed class FxNatsOpts
     public INatsSocketConnectionFactory SocketConnectionFactory { get; set; } = Defaults.SocketConnectionFactory;
     public bool RetryOnInitialConnect { get; set; } = Defaults.RetryOnInitialConnect;
     public bool PublishTimeoutOnDisconnected { get; set; } = Defaults.PublishTimeoutOnDisconnected;
-    public bool SkipSubjectValidation { get; set; } = Defaults.SkipSubjectValidation;
     public bool SuppressSlowConsumerWarnings { get; set; } = Defaults.SuppressSlowConsumerWarnings;
 
     internal NatsOpts ToNatsOpts() => new()
@@ -96,7 +95,6 @@ public sealed class FxNatsOpts
         SocketConnectionFactory = SocketConnectionFactory,
         RetryOnInitialConnect = RetryOnInitialConnect,
         PublishTimeoutOnDisconnected = PublishTimeoutOnDisconnected,
-        SkipSubjectValidation = SkipSubjectValidation,
         SuppressSlowConsumerWarnings = SuppressSlowConsumerWarnings,
     };
 }

@@ -255,6 +255,8 @@ public class TransportConfiguratorTests
         // And the other way: a property of NatsOpts that FxNatsOpts does not have cannot be set at all
         var missing = typeof(NatsOpts).GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .Where(p => p.SetMethod is { IsPublic: true } && p.DeclaringType == typeof(NatsOpts))
+            // An obsolete setting (SkipSubjectValidation in NATS.Net 3) is left out on purpose
+            .Where(p => p.GetCustomAttribute<ObsoleteAttribute>() is null)
             .Select(p => p.Name)
             .Where(n => typeof(FxNatsOpts).GetProperty(n) is null)
             .ToList();
