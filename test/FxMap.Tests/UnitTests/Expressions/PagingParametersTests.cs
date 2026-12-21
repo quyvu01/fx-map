@@ -34,8 +34,9 @@ public class PagingParametersTests
     {
         var sql = Sql("Orders:orderBy(Total):offset(7):limit(3)");
 
-        sql.ShouldContain("@__Offset_");
-        sql.ShouldContain("@__Limit_");
+        // EF Core 8 and 9 name the parameters @__Offset_0, EF Core 10 @Offset
+        sql.ShouldMatch(@"@(__)?Offset");
+        sql.ShouldMatch(@"@(__)?Limit");
         // ToQueryString writes the values of the parameters in comments; the numbers must not be in the statement itself
         sql.ShouldContain("='7'");
         sql.ShouldContain("='3'");

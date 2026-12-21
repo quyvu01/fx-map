@@ -4,8 +4,8 @@ using FxMap.Extensions;
 using FxMap.Fluent;
 using FxMap.HotChocolate.Extensions;
 using FxMap.Tests.UnitTests.Mapping;
+using HotChocolate;
 using HotChocolate.Execution;
-using HotChocolate.Execution.Serialization;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace FxMap.Tests.UnitTests.GraphQl;
@@ -150,14 +150,12 @@ public sealed class GraphQlHarness : IAsyncDisposable
     /// <summary>Executes a query inside the scope of a request, and returns the JSON of the result.</summary>
     public async Task<JsonElement> QueryAsync(string query, Action<GqlRequestFlag> request = null)
     {
-        _executor ??= await _provider.GetRequiredService<IRequestExecutorResolver>().GetRequestExecutorAsync();
+        _executor ??= await _provider.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync();
         await using var scope = _provider.CreateAsyncScope();
         request?.Invoke(scope.ServiceProvider.GetRequiredService<GqlRequestFlag>());
         var result = await _executor.ExecuteAsync(OperationRequestBuilder.New().SetDocument(query)
             .SetServices(scope.ServiceProvider).Build());
-        using var stream = new MemoryStream();
-        await new JsonResultFormatter().FormatAsync(result, stream);
-        return JsonDocument.Parse(stream.ToArray()).RootElement.Clone();
+        return JsonDocument.Parse(result.ToJson()).RootElement.Clone();
     }
 
     // The request executor resolver of Hot Chocolate can only be disposed asynchronously

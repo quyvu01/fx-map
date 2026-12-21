@@ -267,6 +267,7 @@ public class TransportConfiguratorTests
         if (type == typeof(bool)) return !(bool)current!;
         if (type == typeof(int)) return (int)current! + 1;
         if (type == typeof(TimeSpan)) return (TimeSpan)current! + TimeSpan.FromSeconds(1);
+        if (type == typeof(TimeSpan?)) return ((TimeSpan?)current ?? TimeSpan.Zero) + TimeSpan.FromSeconds(1);
         if (type == typeof(System.Text.Encoding)) return System.Text.Encoding.Latin1;
         if (type.IsEnum)
             return Enum.GetValues(type).Cast<object>().First(v => !Equals(v, current));

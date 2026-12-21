@@ -41,7 +41,8 @@ internal sealed class HotChocolateConfigurator : IHotChocolateConfigurator
         // risk is minimal in typical ASP.NET Core hosting scenarios.
         var schema = builder.BuildSchemaAsync().GetAwaiter().GetResult();
         var types = schema.Types;
-        var getProfileConfig = schema.Services.GetRequiredService<GetProfileConfig>();
+        // Hot Chocolate 16 gives the schema services of its own: the services of the application are its root provider
+        var getProfileConfig = schema.GetRootServiceProvider().GetRequiredService<GetProfileConfig>();
         types.ForEach(a =>
         {
             var dataType = a.GetType();
