@@ -4,7 +4,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <TargetFrameworks>net10.0;net9.0;net8.0</TargetFrameworks>
         <LangVersion>default</LangVersion>
-        <Version>5.1.2</Version>
+        <Version>5.2.0</Version>
         <Authors>Quy Vu</Authors>
         <PackageId>FxMap.HotChocolate</PackageId>
         <Description>HotChocolate extension. Integrate with HotChocolate</Description>
@@ -35,7 +35,7 @@
 
     <ItemGroup>
       <!-- HotChocolate.Language before 15.1.14 has a critical vulnerability (GHSA-qr3m-xw4c-jqw3) -->
-      <PackageReference Include="HotChocolate.AspNetCore" Version="[15.1.14, )" />
+      <PackageReference Include="HotChocolate.AspNetCore" Version="[16.0.0, )" />
     </ItemGroup>
 
 </Project>

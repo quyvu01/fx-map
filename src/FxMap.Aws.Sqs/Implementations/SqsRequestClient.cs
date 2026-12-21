@@ -7,6 +7,7 @@ using FxMap.Abstractions;
 using FxMap.Abstractions.Transporting;
 using FxMap.Aws.Sqs.Abstractions;
 using FxMap.Aws.Sqs.Constants;
+using FxMap.Aws.Sqs.Extensions;
 using FxMap.Aws.Sqs.Registries;
 using FxMap.Exceptions;
 using FxMap.Extensions;
@@ -198,18 +199,17 @@ internal class SqsRequestClient(
                     MessageAttributeNames = [SqsConstants.MessageAttributeAll]
                 }, ct);
 
-                if (response.Messages.Count == 0) continue;
+                var messages = response.MessagesOrEmpty();
+                if (messages.Count == 0) continue;
 
                 // Process messages in parallel
-                var processingResults = response.Messages.Select(message =>
+                var processingResults = messages.Select(message =>
                 {
                     try
                     {
                         // Get correlation ID
-                        if (!message.MessageAttributes.TryGetValue(SqsConstants.MessageAttributeCorrelationId,
-                                out var correlationIdValue)) return message.ReceiptHandle;
-
-                        var correlationId = correlationIdValue.StringValue;
+                        if (message.GetStringAttribute(SqsConstants.MessageAttributeCorrelationId) is not
+                            { } correlationId) return message.ReceiptHandle;
 
                         // Find pending request
                         if (!_eventArgsMapper.TryRemove(correlationId, out var tcs)) return message.ReceiptHandle;

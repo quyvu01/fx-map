@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using FxMap.Models;
 using FxMap.Aws.Sqs.Abstractions;
 using FxMap.Aws.Sqs.Constants;
+using FxMap.Aws.Sqs.Extensions;
 using FxMap.Aws.Sqs.Registries;
 using FxMap.Extensions;
 using FxMap.Implementations;
@@ -107,10 +108,11 @@ internal class SqsServer : ISqsServer
                     MessageAttributeNames = [SqsConstants.MessageAttributeAll]
                 }, ct);
 
-                if (response.Messages.Count == 0) continue;
+                var messages = response.MessagesOrEmpty();
+                if (messages.Count == 0) continue;
 
                 // Process messages with backpressure control
-                var processingTasks = response.Messages.Select(async message =>
+                var processingTasks = messages.Select(async message =>
                 {
                     // Acquire slot inside task (parallel)
                     await _semaphore.WaitAsync(ct);
@@ -123,8 +125,7 @@ internal class SqsServer : ISqsServer
                     catch (Exception ex)
                     {
                         _logger?.LogError(ex, "Error processing message {CorrelationId}",
-                            message.MessageAttributes.GetValueOrDefault(SqsConstants.MessageAttributeCorrelationId)
-                                ?.StringValue ?? "Unknown");
+                            message.GetStringAttribute(SqsConstants.MessageAttributeCorrelationId) ?? "Unknown");
                         _semaphore.Release();
                         return message.ReceiptHandle;
                     }
@@ -157,19 +158,14 @@ internal class SqsServer : ISqsServer
     private async Task ProcessMessageAsync(string queueUrl, Message message, CancellationToken stoppingToken)
     {
         // Extract metadata
-        var correlationId = message.MessageAttributes
-            .GetValueOrDefault(SqsConstants.MessageAttributeCorrelationId)?.StringValue ?? "Unknown";
-        var replyToQueueUrl = message.MessageAttributes
-            .GetValueOrDefault(SqsConstants.MessageAttributeReplyTo)
-            ?.StringValue;
-        var distributedKeyTypeString = message.MessageAttributes
-            .GetValueOrDefault(SqsConstants.MessageAttributeType)
-            ?.StringValue;
+        var correlationId = message.GetStringAttribute(SqsConstants.MessageAttributeCorrelationId) ?? "Unknown";
+        var replyToQueueUrl = message.GetStringAttribute(SqsConstants.MessageAttributeReplyTo);
+        var distributedKeyTypeString = message.GetStringAttribute(SqsConstants.MessageAttributeType);
 
         // Extract parent trace context
         ActivityContext parentContext = default;
-        if (message.MessageAttributes.TryGetValue(SqsConstants.MessageAttributeTraceparent, out var traceparent))
-            ActivityContext.TryParse(traceparent.StringValue, null, out parentContext);
+        if (message.GetStringAttribute(SqsConstants.MessageAttributeTraceparent) is { } traceparent)
+            ActivityContext.TryParse(traceparent, null, out parentContext);
 
         // Parse message to get distributed key name
         var fxmapRequest = JsonSerializer.Deserialize<DistributedMapRequest>(message.Body);
@@ -204,8 +200,7 @@ internal class SqsServer : ISqsServer
                 .GetService(receivedPipelineOrchestrator) as ReceivedPipelinesOrchestrator;
             ArgumentNullException.ThrowIfNull(server);
 
-            var headers = message.MessageAttributes
-                .ToDictionary(a => a.Key, b => b.Value.StringValue);
+            var headers = message.AttributesAsHeaders();
             var data = await server.ExecuteAsync(fxmapRequest, headers, cancellationToken);
             var response = Result.Success(data);
 

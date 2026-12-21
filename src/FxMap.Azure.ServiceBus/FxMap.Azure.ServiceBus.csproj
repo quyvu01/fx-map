@@ -1,9 +1,9 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
         <ImplicitUsings>enable</ImplicitUsings>
         <LangVersion>default</LangVersion>
-        <Version>5.1.2</Version>
+        <Version>5.2.0</Version>
         <Authors>Quy Vu</Authors>
         <PackageId>FxMap.Azure.ServiceBus</PackageId>
         <Description>Azure ServiceBus extension. Use Azure ServiceBus as Data transporting</Description>
@@ -20,7 +20,6 @@
 
     <ItemGroup>
         <PackageReference Include="Azure.Messaging.ServiceBus" Version="[7.20.1, )"/>
-        <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="[8.0.0, )"/>
     </ItemGroup>
 
     <ItemGroup>
@@ -38,4 +37,16 @@
         </None>
     </ItemGroup>
 
+    <!-- Each target framework is compiled against the major of the runtime-bound packages that goes with it. With one
+         floor for all (8.0.0), the net10.0 build is compiled against version 8 and can throw MissingMethodException in an
+         application that uses version 10, where an API moved to another class or assembly. -->
+    <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
+        <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="[8.0.0, )" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(TargetFramework)' == 'net9.0'">
+        <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="[9.0.0, )" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+        <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="[10.0.0, )" />
+    </ItemGroup>
 </Project>

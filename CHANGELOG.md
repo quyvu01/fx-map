@@ -6,6 +6,27 @@ Detailed per-release notes live in [`docs/changelogs/`](docs/changelogs/).
 
 ---
 
+## [5.2.0]
+
+Details: [the notes of 5.2.0](docs/changelogs/v5.2.0.md).
+
+### Breaking changes
+
+- `FxMap.Nats` needs `NATS.Net` 3, `FxMap.Aws.Sqs` needs `AWSSDK.SQS` 4 (4.0.2.5 or later), `FxMap.HotChocolate` needs Hot Chocolate 16. With the new major of
+  these dependencies in the application, the 5.1 packages threw `MissingMethodException` at run time.
+- Each target framework needs the major of EF Core and Microsoft.Extensions that goes with it (net10.0: 10.0.0 or later, net9.0: 9.0.0, net8.0: 8.0.0).
+
+### Fixed
+
+- The net9.0 and net10.0 builds were compiled against EF Core 8 and Microsoft.Extensions 8 (one floor, 8.0.0, for all target frameworks).
+- **Amazon SQS**: with AWSSDK 4, an empty long polling and a message without attributes threw `NullReferenceException`.
+
+### Added
+
+- `FxNatsOpts` has the settings that NATS.Net 3 added (`RetryOnInitialConnect`, `RequestReplyMode`, ...).
+
+---
+
 ## [5.1.2]
 
 Details: [the notes of 5.1.2](docs/changelogs/v5.1.2.md).

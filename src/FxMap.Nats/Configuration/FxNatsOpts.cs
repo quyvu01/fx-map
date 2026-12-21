@@ -42,6 +42,17 @@ public sealed class FxNatsOpts
     public NatsTlsOpts TlsOpts { get; set; } = Defaults.TlsOpts;
     public NatsWebSocketOpts WebSocketOpts { get; set; } = Defaults.WebSocketOpts;
 
+    // Settings that NATS.Net 3 added
+    public int MaxPayloadHardCap { get; set; } = Defaults.MaxPayloadHardCap;
+    public bool DrainSubscriptionsOnDispose { get; set; } = Defaults.DrainSubscriptionsOnDispose;
+    public TimeSpan? ConsumerDrainOnDisposeTimeout { get; set; } = Defaults.ConsumerDrainOnDisposeTimeout;
+    public TimeSpan DrainPingTimeout { get; set; } = Defaults.DrainPingTimeout;
+    public NatsRequestReplyMode RequestReplyMode { get; set; } = Defaults.RequestReplyMode;
+    public INatsSocketConnectionFactory SocketConnectionFactory { get; set; } = Defaults.SocketConnectionFactory;
+    public bool RetryOnInitialConnect { get; set; } = Defaults.RetryOnInitialConnect;
+    public bool PublishTimeoutOnDisconnected { get; set; } = Defaults.PublishTimeoutOnDisconnected;
+    public bool SuppressSlowConsumerWarnings { get; set; } = Defaults.SuppressSlowConsumerWarnings;
+
     internal NatsOpts ToNatsOpts() => new()
     {
         Url = Url,
@@ -76,5 +87,14 @@ public sealed class FxNatsOpts
         AuthOpts = AuthOpts,
         TlsOpts = TlsOpts,
         WebSocketOpts = WebSocketOpts,
+        MaxPayloadHardCap = MaxPayloadHardCap,
+        DrainSubscriptionsOnDispose = DrainSubscriptionsOnDispose,
+        ConsumerDrainOnDisposeTimeout = ConsumerDrainOnDisposeTimeout,
+        DrainPingTimeout = DrainPingTimeout,
+        RequestReplyMode = RequestReplyMode,
+        SocketConnectionFactory = SocketConnectionFactory,
+        RetryOnInitialConnect = RetryOnInitialConnect,
+        PublishTimeoutOnDisconnected = PublishTimeoutOnDisconnected,
+        SuppressSlowConsumerWarnings = SuppressSlowConsumerWarnings,
     };
 }
